@@ -158,6 +158,7 @@ views.train = () => {
         <div class="stat"><b>${db.workouts.length}</b><span>all time</span></div>
       </div>
       ${last ? `<p class="muted small">Last: ${esc(last.name)} · ${longDate(last.start)}</p>` : ''}
+      ${db.workouts.length ? recoveryCard() : ''}
       <button class="primary block big" data-a="startEmpty" style="margin:14px 0">Start empty workout</button>
       <div class="row between"><h2>Routines</h2><button class="ghost" data-a="newRoutine">+ New</button></div>
       ${db.routines.length ? db.routines.map(r => `<div class="card">
@@ -173,6 +174,7 @@ views.train = () => {
       <span class="muted">⏱ <span data-elapsed>${dur(Date.now() - a.start)}</span></span>
       <div class="row"><button class="danger" data-a="cancelWorkout">Discard</button><button class="primary" data-a="finish">Finish</button></div>
     </div>
+    ${workoutMapCard(a)}
     ${a.exercises.map((ex, ei) => {
       const prev = lastSets(ex.exId, a.start);
       return `<div class="card ex-card">
@@ -342,8 +344,10 @@ function renderSheet() {
       <button class="danger block" data-a="deleteWorkout" data-id="${w.id}" style="margin-top:10px">Delete workout</button>`;
   } else if (s.type === 'exercises') {
     const ex = [...db.exercises].sort((a, b) => a.name.localeCompare(b.name));
-    sh.innerHTML = head('Exercises') + `<div class="list">${ex.map(e => `<div class="item"><span class="grow">${esc(e.name)}</span>
-      <button class="ghost" data-a="renameEx" data-id="${e.id}">Rename</button><button class="icon danger" data-a="deleteEx" data-id="${e.id}">✕</button></div>`).join('')}</div>`;
+    sh.innerHTML = head('Exercises') + `<div class="list">${ex.map(e => `<div class="item"><span class="grow">${esc(e.name)}<br><span class="muted small">${muscleList(musclesOf(e.id).p) || 'No muscles set'}</span></span>
+      <button class="ghost" data-a="editMuscles" data-id="${e.id}">Muscles</button><button class="ghost" data-a="renameEx" data-id="${e.id}">Rename</button><button class="icon danger" data-a="deleteEx" data-id="${e.id}">✕</button></div>`).join('')}</div>`;
+  } else if (s.type === 'muscles') {
+    sh.innerHTML = head('Muscles worked') + muscleEditorHtml(s.id);
   } else if (s.type === 'guide') {
     sh.innerHTML = head('Exercise guide') + guideHtml(s.name);
     sh.scrollTop = 0;
@@ -359,7 +363,7 @@ function renderPicker(q) {
   const ex = db.exercises.filter(e => e.name.toLowerCase().includes(ql)).sort((a, b) => a.name.localeCompare(b.name));
   const exact = db.exercises.some(e => e.name.toLowerCase() === ql);
   list.innerHTML = (ql && !exact ? `<div class="item"><button class="primary block" data-a="createEx">+ Create “${esc(q.trim())}”</button></div>` : '') +
-    ex.map(e => `<div class="item" data-a="pickEx" data-id="${e.id}" style="cursor:pointer"><span class="grow">${esc(e.name)}</span><span class="muted">+</span></div>`).join('');
+    ex.map(e => `<div class="item" data-a="pickEx" data-id="${e.id}" style="cursor:pointer"><span class="grow">${esc(e.name)}<br><span class="muted small">${muscleList(musclesOf(e.id).p)}</span></span><span class="muted">+</span></div>`).join('');
 }
 
 /* ---------- rest timer ---------- */
@@ -514,6 +518,15 @@ const A = {
   coachClear: () => { ui.coachLog = []; render(); },
   topic: el => { const t = COACH_TOPICS.find(x => x.id === el.dataset.id); ui.tab = 'coach'; closeSheet(); ui.coachLog = [{ q: t.t, html: topicCard(t) }, ...(ui.coachLog || [])].slice(0, 20); render(); window.scrollTo(0, 0); },
   guide: el => openSheet({ type: 'guide', name: el.dataset.name }),
+  editMuscles: el => openSheet({ type: 'muscles', id: el.dataset.id, back: ui.sheet }),
+  muCycle: el => { cycleMuscle(ui.sheet.id, el.dataset.m); renderSheet(); render(); },
+  muReset: () => { delete db.exercises.find(x => x.id === ui.sheet.id).mu; save(); renderSheet(); render(); },
+  muscleTap: el => {
+    const m = el.dataset.m;
+    if (ui.sheet?.type === 'muscles') { cycleMuscle(ui.sheet.id, m); renderSheet(); render(); return; }
+    const s = muscleStatus()[m];
+    toast(`${MUSCLE_NAMES[m]}: ${s.state === 'recovering' ? `needs rest (ready in ~${s.readyIn}h)` : s.state === 'priority' ? `prioritize (${fmt(s.week)}/${WEEKLY_TARGET} sets this week)` : `ready (${fmt(s.week)} sets this week)`}`);
+  },
   export: exportData,
   import: () => $('#importFile').click(),
   wipe: () => {
@@ -564,6 +577,7 @@ document.addEventListener('change', e => {
     r.readAsText(el.files[0]);
   }
 });
+document.addEventListener('toggle', e => { if (e.target.matches?.('[data-mapdetails]')) ui.mapOpen = e.target.open; }, true);
 document.addEventListener('submit', e => {
   if (e.target.id === 'coachForm') { e.preventDefault(); const i = $('#coachQ'); const q = i.value; i.blur(); coachAsk(q); }
 });

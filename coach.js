@@ -144,9 +144,9 @@ function guideHtml(name, focus) {
   const g = guideFor(name), id = exIdByName(name);
   const video = `<a class="btn primary block" href="${ytLink(name)}" target="_blank" rel="noopener" style="text-align:center;margin-top:10px">▶ Watch ${esc(name)} form videos</a>`;
   const mine = id && sessions(id).length ? `<p class="small">${suggestFor(id)}</p>` : '';
-  if (!g) return card(esc(name), `<p>There's no built-in guide for this exercise yet, but these videos will show proper form.</p>${mine}${video}`);
+  if (!g) return card(esc(name), `${exerciseMap(name)}<p>There's no built-in guide for this exercise yet, but these videos will show proper form.</p>${mine}${video}`);
   const alts = `<h4>Alternatives</h4><div class="chips">${g.alts.map(a => guideFor(a) ? `<button data-a="guide" data-name="${esc(a)}">${esc(a)}</button>` : `<span class="pill" style="padding:6px 10px">${esc(a)}</span>`).join('')}</div>`;
-  return card(esc(name), `<p class="muted small">${esc(g.m)} · ${esc(g.eq)}</p>${video}
+  return card(esc(name), `<p class="muted small">${esc(g.m)} · ${esc(g.eq)}</p>${exerciseMap(name)}${video}
     ${focus === 'alts' ? alts : ''}
     <h4>How to do it</h4><ol>${g.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
     <h4>Form cues</h4><ul>${g.cues.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
@@ -163,7 +163,8 @@ function coachAnswer(q) {
   const alt = has(q, / (alternative|alternatives|substitute|substitutes|sub|instead|replace|replacement|swap|other than|cant do|can t do|dont have|don t have|no access|hurts|pain|similar|besides) /);
   const form = has(q, / (form|how to|how do i|how do you|technique|cue|cues|proper|correctly|video|videos|tutorial|teach|mistakes|tips|perform) /);
 
-  if (has(q, / (today|tonight|tomorrow|next workout|what should i (do|lift|train|work)|what do i (do|lift|train)|which workout|what workout|what to (do|lift|train)) /)) out.push(nextWorkoutCard());
+  if (has(q, / (what muscles|which muscles|muscles need|need rest|needs rest|recovered|recovery|recovering|prioritize|priority|neglect|neglecting|lagging|undertrained|under trained|body map|muscle map|what should i train|what to train|overtrained|overtraining) /)) out.push(recoveryCard(true));
+  else if (has(q, / (today|tonight|tomorrow|next workout|what should i (do|lift|train|work)|what do i (do|lift|train)|which workout|what workout|what to (do|lift|train)) /)) out.push(nextWorkoutCard());
   else if (has(q, / (pr|prs|personal record|personal records|personal best|personal bests|records|best lifts|my best|my max|my maxes) /)) out.push(prCard(exId));
   else if (exId && has(q, / (progress|progressing|going|improv|improving|trend|stuck|plateau|plateaued|stalled|stall|stalling|not moving|getting stronger|how am i doing) /)) {
     out.push(trendCard(exId)); if (has(q, / (stuck|plateau|plateaued|stall|stalled|stalling|not moving) /)) out.push(topicCard(byId('plateau')));

@@ -168,3 +168,21 @@ tr.done .check { background: var(--good); color: #04210c; }
 .answer li { margin: 4px 0; }
 a.btn { display: block; text-decoration: none; line-height: 24px; }
 nav.tabs button { font-size: 10px; }
+
+/* Body map */
+.body-map { display: flex; justify-content: center; gap: 4px; margin: 8px 0 4px; }
+.body-map figure { margin: 0; flex: 1; max-width: 170px; text-align: center; }
+.body-map.sm figure { max-width: 130px; }
+.body-map svg { width: 100%; height: auto; display: block; }
+.body-map figcaption { font-size: 11px; color: var(--muted); }
+.body-map path[data-a] { cursor: pointer; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-size: 12px; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 6px; }
+.sw i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.warn { color: var(--warn); }
+details > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; min-height: 28px; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::after { content: '▾'; color: var(--muted); margin-left: 8px; }
+details:not([open]) > summary::after { content: '▸'; }
+.chips button.mu-p { background: #6aa1ff; color: #0b1a33; }
+.chips button.mu-s { background: #2f5aa8; color: #fff; }
