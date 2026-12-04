@@ -14,3 +14,6 @@ A private workout tracker for iPhone that you add to your Home Screen. All data 
 3. Always open it from the Home Screen icon. It works offline after the first load.
 
 Back up now and then (Settings → Export backup → Save to Files). Deleting the Home Screen app deletes its data.
+
+## Screenshots
+![Workout](screenshots/screenshot-workout.png) ![Progress](screenshots/screenshot-progress.png) ![Food](screenshots/screenshot-food.png)
