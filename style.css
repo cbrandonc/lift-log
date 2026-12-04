@@ -157,3 +157,14 @@ tr.done .check { background: var(--good); color: #04210c; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips button { min-height: 34px; padding: 6px 10px; font-size: 14px; }
 .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+
+/* Coach */
+.qline { font-weight: 600; color: var(--accent); margin-bottom: 8px; }
+.answer + .answer { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+.answer h3 { font-size: 17px; margin-bottom: 6px; }
+.answer h4 { font-size: 14px; color: var(--muted); margin: 14px 0 4px; text-transform: uppercase; letter-spacing: .4px; }
+.answer p { margin: 6px 0; }
+.answer ul, .answer ol { margin: 6px 0; padding-left: 20px; }
+.answer li { margin: 4px 0; }
+a.btn { display: block; text-decoration: none; line-height: 24px; }
+nav.tabs button { font-size: 10px; }

@@ -176,7 +176,7 @@ views.train = () => {
     ${a.exercises.map((ex, ei) => {
       const prev = lastSets(ex.exId, a.start);
       return `<div class="card ex-card">
-        <div class="row between"><h3 class="grow">${esc(exName(ex.exId))}</h3>
+        <div class="row between"><h3 class="grow" data-a="guide" data-name="${esc(exName(ex.exId))}" style="cursor:pointer">${esc(exName(ex.exId))} <span class="muted small">ⓘ</span></h3>
           <button class="icon" data-a="moveEx" data-e="${ei}" data-d="-1" aria-label="Move up">↑</button>
           <button class="icon danger" data-a="removeEx" data-e="${ei}" aria-label="Remove">✕</button></div>
         <table class="sets"><tr><th>Set</th><th>Previous</th><th>${U()}</th><th>Reps</th><th>✓</th><th></th></tr>
@@ -304,6 +304,8 @@ views.more = () => {
     <p class="muted small" style="text-align:center">Lift Log · ${db.workouts.length} workouts · ${db.food.length} food entries</p>`;
 };
 
+views.coach = () => coachView();
+
 /* ---------- sheets ---------- */
 function openSheet(s) { ui.sheet = s; renderSheet(); }
 function closeSheet() { ui.sheet = null; renderSheet(); }
@@ -342,6 +344,9 @@ function renderSheet() {
     const ex = [...db.exercises].sort((a, b) => a.name.localeCompare(b.name));
     sh.innerHTML = head('Exercises') + `<div class="list">${ex.map(e => `<div class="item"><span class="grow">${esc(e.name)}</span>
       <button class="ghost" data-a="renameEx" data-id="${e.id}">Rename</button><button class="icon danger" data-a="deleteEx" data-id="${e.id}">✕</button></div>`).join('')}</div>`;
+  } else if (s.type === 'guide') {
+    sh.innerHTML = head('Exercise guide') + guideHtml(s.name);
+    sh.scrollTop = 0;
   } else if (s.type === 'bw') {
     const bw = [...db.bw].sort((a, b) => b.t - a.t);
     sh.innerHTML = head('Body weight') + `<div class="list">${bw.map(b => `<div class="item"><span class="grow">${longDate(b.t)}</span><b>${fmt(b.w)} ${U()}</b>
@@ -380,8 +385,8 @@ setInterval(() => {
 }, 250);
 
 /* ---------- actions ---------- */
-function newActive(name, exercises) {
-  db.active = { id: uid(), start: Date.now(), name, exercises, restEnd: 0 };
+function newActive(name, exercises, routineId = null) {
+  db.active = { id: uid(), start: Date.now(), name, exercises, restEnd: 0, routineId };
   save(); render(); window.scrollTo(0, 0);
 }
 function finishWorkout() {
@@ -399,7 +404,7 @@ function finishWorkout() {
     const ne = Math.max(...e.sets.map(s => e1rm(s.w, s.r))), nt = Math.max(...e.sets.map(s => s.w));
     if (ne > pe + 1e-9 || nt > pt + 1e-9) prs.push(e.exId);
   }
-  const w = { id: a.id, name: a.name || 'Workout', start: a.start, end: Date.now(), exercises, prs };
+  const w = { id: a.id, name: a.name || 'Workout', start: a.start, end: Date.now(), exercises, prs, routineId: a.routineId || null };
   db.workouts.push(w); db.active = null; save();
   ui.tab = 'history'; render(); window.scrollTo(0, 0);
   toast(prs.length ? `🏆 Workout saved, with ${prs.length} new PR${prs.length > 1 ? 's' : ''}!` : '✅ Workout saved');
@@ -421,7 +426,8 @@ const A = {
   startRoutine: el => {
     if (db.active) return toast('Finish your current workout first');
     const r = db.routines.find(x => x.id === el.dataset.id);
-    newActive(r.name, r.items.map(i => ({ exId: i.exId, sets: Array.from({ length: i.sets }, () => ({ w: '', r: '', done: false })) })));
+    ui.tab = 'train';
+    newActive(r.name, r.items.map(i => ({ exId: i.exId, sets: Array.from({ length: i.sets }, () => ({ w: '', r: '', done: false })) })), r.id);
   },
   cancelWorkout: () => { if (confirm('Discard this workout? Its sets will not be saved.')) { db.active = null; save(); render(); } },
   finish: finishWorkout,
@@ -504,6 +510,10 @@ const A = {
     if (used) return toast('That exercise is used in your history or routines, so it can’t be deleted. You can rename it.');
     db.exercises = db.exercises.filter(e => e.id !== id); save(); renderSheet();
   },
+  coachAsk: el => coachAsk(el.dataset.q),
+  coachClear: () => { ui.coachLog = []; render(); },
+  topic: el => { const t = COACH_TOPICS.find(x => x.id === el.dataset.id); ui.tab = 'coach'; closeSheet(); ui.coachLog = [{ q: t.t, html: topicCard(t) }, ...(ui.coachLog || [])].slice(0, 20); render(); window.scrollTo(0, 0); },
+  guide: el => openSheet({ type: 'guide', name: el.dataset.name }),
   export: exportData,
   import: () => $('#importFile').click(),
   wipe: () => {
@@ -554,6 +564,9 @@ document.addEventListener('change', e => {
     r.readAsText(el.files[0]);
   }
 });
+document.addEventListener('submit', e => {
+  if (e.target.id === 'coachForm') { e.preventDefault(); const i = $('#coachQ'); const q = i.value; i.blur(); coachAsk(q); }
+});
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'exSearch') { const first = $('#exList [data-a]'); first && first.click(); }
   if (e.key === 'Enter' && e.target.id === 'bwIn') A.logBw();
@@ -565,6 +578,7 @@ const TABS = [
   ['history', 'History', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
   ['progress', 'Progress', '<path d="M3 20h18M5 16l4-5 4 3 6-8"/>'],
   ['food', 'Food', '<path d="M7 3v8a2 2 0 0 0 2 2v8M11 3v8M7 7h4M17 3c-2 0-3 2-3 5s1 4 3 4v9"/>'],
+  ['coach', 'Coach', '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 10h6M9 13.5h4"/>'],
   ['more', 'Settings', '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>']
 ];
 function render() {
