@@ -28,15 +28,21 @@ const DEFAULT_EX = [
 function fresh() {
   return {
     v: 1,
-    settings: { unit: 'lb', rest: 90, cal: 2500, p: 180, c: 250, f: 80, lastBackup: 0 },
-    exercises: DEFAULT_EX.map(name => ({ id: uid(), name })),
+    settings: { unit: 'lb', rest: 90, cal: 2500, p: 180, c: 250, f: 80, lastBackup: 0, lib: LIB_VERSION },
+    exercises: [...DEFAULT_EX, ...EXTRA_EXERCISES.map(x => x.name)].map(name => ({ id: uid(), name })),
     routines: [], workouts: [], active: null, bw: [], food: []
   };
 }
+const LIB_VERSION = 2; // bump when new exercises are added to the library
 function migrate(d) {
-  const f = fresh();
+  const f = fresh(), lib = (d.settings && d.settings.lib) || 1;
   for (const k in f) if (d[k] === undefined) d[k] = f[k];
-  d.settings = { ...f.settings, ...d.settings };
+  d.settings = { ...f.settings, ...d.settings, lib };
+  if (lib < LIB_VERSION) { // add new library exercises to existing data (keeps everything you have)
+    const have = new Set(d.exercises.map(e => e.name.toLowerCase()));
+    EXTRA_EXERCISES.forEach(x => { if (!have.has(x.name.toLowerCase())) d.exercises.push({ id: uid(), name: x.name }); });
+    d.settings.lib = LIB_VERSION;
+  }
   return d;
 }
 function load() {
@@ -327,7 +333,9 @@ function renderSheet() {
   const sh = bg.firstChild, s = ui.sheet;
   const head = (t, right = '') => `<div class="head row between"><h2 style="margin:0">${t}</h2><div class="row">${right}<button class="ghost" data-a="closeSheet">Done</button></div></div>`;
   if (s.type === 'picker') {
-    sh.innerHTML = head('Add exercise') + `<input id="exSearch" placeholder="Search or create…" autocomplete="off"><div class="list" id="exList"></div>`;
+    sh.innerHTML = head('Add exercise') + `<input id="exSearch" placeholder="Search ${db.exercises.length} exercises or create one…" autocomplete="off">
+      <div class="seg" id="pickGroups" style="margin-top:8px;overflow-x:auto">${['All', ...Object.keys(BODY_GROUPS)].map(g => `<button class="${(ui.pickGroup || 'All') === g ? 'on' : ''}" data-a="pickGroup" data-g="${g}">${g}</button>`).join('')}</div>
+      <div class="list" id="exList"></div>`;
     renderPicker('');
   } else if (s.type === 'routine') {
     const r = s.draft;
@@ -367,10 +375,11 @@ function renderSheet() {
 function renderPicker(q) {
   const list = $('#exList'); if (!list) return;
   const ql = q.trim().toLowerCase();
-  const ex = db.exercises.filter(e => e.name.toLowerCase().includes(ql)).sort((a, b) => a.name.localeCompare(b.name));
+  const g = ui.pickGroup || 'All';
+  const ex = db.exercises.filter(e => e.name.toLowerCase().includes(ql) && inGroup(musclesOf(e.id), g)).sort((a, b) => a.name.localeCompare(b.name));
   const exact = db.exercises.some(e => e.name.toLowerCase() === ql);
-  list.innerHTML = (ql && !exact ? `<div class="item"><button class="primary block" data-a="createEx">+ Create “${esc(q.trim())}”</button></div>` : '') +
-    ex.map(e => `<div class="item" data-a="pickEx" data-id="${e.id}" style="cursor:pointer"><span class="grow">${esc(e.name)}<br><span class="muted small">${muscleList(musclesOf(e.id).p)}</span></span><span class="muted">+</span></div>`).join('');
+  const create = ql && !exact ? `<div class="item"><button class="${ex.length ? '' : 'primary '}block" data-a="createEx">+ Create “${esc(q.trim())}”</button></div>` : '';
+  list.innerHTML = (ex.length ? '' : create) + ex.map(e => `<div class="item" data-a="pickEx" data-id="${e.id}" style="cursor:pointer"><span class="grow">${esc(e.name)}<br><span class="muted small">${muscleList(musclesOf(e.id).p)}</span></span><span class="muted">+</span></div>`).join('') + (ex.length ? create : '');
 }
 
 /* ---------- rest timer ---------- */
@@ -467,6 +476,7 @@ const A = {
     setTimeout(() => $('#exSearch')?.focus(), 50);
   },
   pickEx: el => addPicked(el.dataset.id),
+  pickGroup: el => { ui.pickGroup = el.dataset.g; document.querySelectorAll('#pickGroups button').forEach(b => b.classList.toggle('on', b === el)); renderPicker($('#exSearch').value); },
   createEx: () => {
     const name = $('#exSearch').value.trim(); if (!name) return;
     const e = { id: uid(), name }; db.exercises.push(e); save(); addPicked(e.id);
@@ -542,7 +552,7 @@ const A = {
     const m = el.dataset.m;
     if (ui.sheet?.type === 'muscles') { cycleMuscle(ui.sheet.id, m); renderSheet(); render(); return; }
     const s = muscleStatus()[m];
-    toast(`${MUSCLE_NAMES[m]}: ${s.state === 'recovering' ? `needs rest (ready in ~${s.readyIn}h)` : s.state === 'priority' ? `prioritize (${fmt(s.week)}/${WEEKLY_TARGET} sets this week)` : `ready (${fmt(s.week)} sets this week)`}`);
+    toast(`${MUSCLE_NAMES[m]}: ${s.state === 'recovering' ? `${Math.round(s.frac * 100)}% recovered (ready in ~${s.readyIn}h)` : s.state === 'priority' ? `prioritize (${fmt(s.week)}/${WEEKLY_TARGET} sets this week)` : `ready (${fmt(s.week)} sets this week)`}`);
   },
   export: exportData,
   import: () => $('#importFile').click(),

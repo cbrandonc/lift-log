@@ -145,12 +145,13 @@ function guideHtml(name, focus) {
   const video = `<a class="btn primary block" href="${ytLink(name)}" target="_blank" rel="noopener" style="text-align:center;margin-top:10px">▶ Watch ${esc(name)} form videos</a>`;
   const mine = id && sessions(id).length ? `<p class="small">${suggestFor(id)}</p>` : '';
   if (!g) return card(esc(name), `${exerciseMap(name)}<p>There's no built-in guide for this exercise yet, but these videos will show proper form.</p>${mine}${video}`);
-  const alts = `<h4>Alternatives</h4><div class="chips">${g.alts.map(a => guideFor(a) ? `<button data-a="guide" data-name="${esc(a)}">${esc(a)}</button>` : `<span class="pill" style="padding:6px 10px">${esc(a)}</span>`).join('')}</div>`;
+  const altList = g.alts || autoAlts(name);
+  const alts = !altList.length ? '' : `<h4>Alternatives</h4><div class="chips">${altList.map(a => guideFor(a) ? `<button data-a="guide" data-name="${esc(a)}">${esc(a)}</button>` : `<span class="pill" style="padding:6px 10px">${esc(a)}</span>`).join('')}</div>`;
   return card(esc(name), `<p class="muted small">${esc(g.m)} · ${esc(g.eq)}</p>${exerciseMap(name)}${video}
     ${focus === 'alts' ? alts : ''}
-    <h4>How to do it</h4><ol>${g.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
-    <h4>Form cues</h4><ul>${g.cues.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
-    <h4>Common mistakes</h4><ul>${g.mistakes.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+    ${g.steps ? `<h4>How to do it</h4><ol>${g.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
+    <h4>${g.steps ? 'Form cues' : 'How to do it well'}</h4><ul>${g.cues.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+    ${g.mistakes ? `<h4>Common mistakes</h4><ul>${g.mistakes.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
     ${focus === 'alts' ? '' : alts}${mine}`);
 }
 
@@ -196,7 +197,9 @@ function coachView() {
     ${!log.length ? `<div class="chips" style="margin:12px 0">${COACH_SUGGESTIONS.map(s => `<button data-a="coachAsk" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : `<div class="row between" style="margin-top:6px"><span class="muted small">Newest answer first</span><button class="ghost" data-a="coachClear">Clear</button></div>`}
     ${log.map(x => `<div class="card"><div class="qline">${esc(x.q)}</div>${x.html}</div>`).join('')}
     <h2>Exercise guides</h2>
-    <div class="card"><div class="chips">${Object.keys(EXERCISE_GUIDE).map(n => `<button data-a="guide" data-name="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>
+    <p class="muted small" style="margin-top:-4px">${Object.keys(EXERCISE_GUIDE).length} exercises, each with a muscle diagram, cues and form videos.</p>
+    ${Object.keys(BODY_GROUPS).map(gr => { const names = Object.keys(EXERCISE_GUIDE).filter(n => groupOfMuscles(MUSCLE_MAP[n] || { p: [] }) === gr).sort();
+      return `<details class="card"><summary><b>${gr}</b> <span class="muted small">${names.length}</span></summary><div class="chips" style="margin-top:10px">${names.map(n => `<button data-a="guide" data-name="${esc(n)}">${esc(n)}</button>`).join('')}</div></details>`; }).join('')}
     <h2>Topics</h2>
     ${cats.map(c => `<div class="card"><h3 style="margin-bottom:8px">${c}</h3><div class="chips">${COACH_TOPICS.filter(t => t.c === c).map(t => `<button data-a="topic" data-id="${t.id}">${esc(t.t)}</button>`).join('')}</div></div>`).join('')}
     <p class="muted small" style="text-align:center">General fitness information, not medical advice.</p>`;

@@ -118,6 +118,7 @@ function muscleStatus(now = Date.now()) {
     s.hours = hrs; s.need = need;
     s.state = s.recent >= 2 && hrs < need ? 'recovering' : 'ready';
     s.readyIn = s.state === 'recovering' ? Math.ceil(need - hrs) : 0;
+    s.frac = s.state === 'recovering' ? Math.max(0, Math.min(1, hrs / need)) : 1; // 0 = just trained, 1 = fully recovered
   }
   // Prioritize: the 5 most under-trained major muscles this week (minor ones get plenty of indirect work).
   MUSCLE_IDS.filter(m => !MINOR_MUSCLES.has(m) && st[m].state === 'ready' && st[m].week < WEEKLY_TARGET / 2)
@@ -169,12 +170,18 @@ const SHAPES = {
 };
 
 /* fill(m) -> color or null (idle). Returns HTML with front + back side by side. */
-function bodyMap(fill, { tap = false, size = '' } = {}) {
+function bodyMap(fill, { tap = false, size = '', outline = null } = {}) {
   const fig = side => `<figure><svg viewBox="0 0 100 192" role="img" aria-label="${side} muscles">
     <g fill="#2a2e36">${BODY_BASE}</g>
-    ${Object.entries(SHAPES[side]).map(([m, ds]) => ds.map(d => `<path d="${d}" fill="${fill(m) || '#3b414b'}" stroke="#1a1c21" stroke-width=".6"${tap ? ` data-a="muscleTap" data-m="${m}"` : ''}><title>${MUSCLE_NAMES[m]}</title></path>`).join('')).join('')}
+    ${Object.entries(SHAPES[side]).map(([m, ds]) => ds.map(d => `<path d="${d}" fill="${fill(m) || '#3b414b'}" stroke="${outline && outline(m) || '#1a1c21'}" stroke-width="${outline && outline(m) ? 1.6 : .6}"${tap ? ` data-a="muscleTap" data-m="${m}"` : ''}><title>${MUSCLE_NAMES[m]}</title></path>`).join('')).join('')}
   </svg><figcaption>${side === 'front' ? 'Front' : 'Back'}</figcaption></figure>`;
   return `<div class="body-map ${size}">${fig('front')}${fig('back')}</div>`;
+}
+/* Recovery ramp: dark red (just trained) → amber → bright green (fully recovered). Lightness rises with recovery so it reads without color vision too. */
+const REC_STOPS = [[0xc4, 0x3b, 0x2f], [0xe0, 0x9a, 0x00], [0x6f, 0xdc, 0x8c]];
+function recoveryColor(f) {
+  const t = Math.max(0, Math.min(1, f)) * 2, i = Math.min(1, Math.floor(t)), k = t - i, a = REC_STOPS[i], b = REC_STOPS[i + 1];
+  return '#' + a.map((v, j) => Math.round(v + (b[j] - v) * k).toString(16).padStart(2, '0')).join('');
 }
 const C_PRIMARY = '#6aa1ff', C_SECONDARY = '#2f5aa8', C_RECOVER = '#e07f00', C_PRIORITY = '#4f8cff';
 const sw = (c, label) => `<span class="sw"><i style="background:${c}"></i>${label}</span>`;
@@ -209,14 +216,14 @@ function recoveryCard(asAnswer) {
   const st = muscleStatus();
   const by = k => MUSCLE_IDS.filter(m => st[m].state === k);
   const rec = by('recovering').sort((a, b) => st[b].readyIn - st[a].readyIn), pri = by('priority').sort((a, b) => st[a].week - st[b].week), rdy = by('ready');
-  const fill = m => st[m].state === 'recovering' ? C_RECOVER : st[m].state === 'priority' ? C_PRIORITY : null;
   const body = `${db.workouts.length ? '' : '<p class="muted small">Finish a workout to see recovery here.</p>'}
-    ${bodyMap(fill, { tap: true })}
-    <div class="legend">${sw(C_RECOVER, 'Needs rest')}${sw(C_PRIORITY, 'Prioritize')}${sw('#3b414b', 'Ready')}</div>
+    ${bodyMap(m => recoveryColor(st[m].frac), { tap: true, outline: m => st[m].state === 'priority' ? C_PRIORITY : null })}
+    <div class="rec-legend"><span>Needs rest</span><i></i><span>Ready</span></div>
+    <div class="legend">${sw('transparent;outline:2px solid ' + C_PRIORITY, 'Blue outline = prioritize')}</div>
     ${rec.length ? `<p class="small"><b style="color:var(--warn)">Needs rest:</b> ${rec.map(m => `${MUSCLE_NAMES[m]} <span class="muted">(ready in ~${st[m].readyIn}h)</span>`).join(', ')}</p>` : ''}
     ${pri.length ? `<p class="small"><b style="color:var(--accent)">Prioritize:</b> ${pri.map(m => `${MUSCLE_NAMES[m]} <span class="muted">(${fmt(st[m].week)}/${WEEKLY_TARGET} sets this week)</span>`).join(', ')}</p>` : ''}
     ${rdy.length ? `<p class="small muted">Ready to train: ${rdy.map(m => MUSCLE_NAMES[m]).join(', ')}</p>` : ''}
-    <p class="small muted">Based on the last 7 days. A muscle needs rest for 36–72h after hard training (longer for big muscles and big workouts). Prioritize shows up to 5 major muscles with under ${WEEKLY_TARGET / 2} of the ~${WEEKLY_TARGET} hard sets a week they need.</p>`;
+    <p class="small muted">Based on the last 7 days. Colors fade from red to green as each muscle recovers, usually 36–72h after hard training (longer for big muscles and big workouts). Prioritize shows up to 5 major muscles with under ${WEEKLY_TARGET / 2} of the ~${WEEKLY_TARGET} hard sets a week they need.</p>`;
   return asAnswer ? `<div class="answer"><h3>Muscle recovery</h3>${body}</div>` : `<div class="card"><h3 style="margin-bottom:6px">Muscle recovery</h3>${body}</div>`;
 }
 
