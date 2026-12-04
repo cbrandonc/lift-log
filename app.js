@@ -294,6 +294,13 @@ views.more = () => {
     <div class="card"><h3>Daily nutrition goals</h3>
       <div class="grid4">${[['cal', 'kcal'], ['p', 'Protein g'], ['c', 'Carbs g'], ['f', 'Fat g']].map(([k, l]) => `<div><label>${l}</label><input inputmode="numeric" data-f="set" data-k="${k}" value="${s[k]}"></div>`).join('')}</div>
     </div>
+    <div class="card"><h3>Smart Coach answers</h3>
+      <p class="muted small" style="margin:6px 0">Lets the Coach answer anything using Google Gemini with Google Search, personalized with your training data. It’s free: get a key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (sign in with Google → <b>Create API key</b>), then paste it here.</p>
+      ${s.gkey ? `<p class="small">✅ Key saved (…${esc(s.gkey.slice(-4))})${s.gmodel ? ` · model ${esc(s.gmodel)}` : ''}</p>
+        <div class="row"><button class="grow" data-a="testKey">Test key</button><button class="grow danger" data-a="removeKey">Remove key</button></div>`
+      : `<div class="row"><input id="gkeyIn" type="password" autocomplete="off" placeholder="Paste your Gemini API key"><button class="primary" data-a="saveKey">Save</button></div>`}
+      <p class="muted small" style="margin:8px 0 0">The key stays on this phone. When you ask a question, the question plus a short summary of your recent training and food goes to Google. On the free tier Google may use it to improve its products. Without a key, or offline, the Coach uses its built-in answers.</p>
+    </div>
     <div class="card"><div class="row between"><h3>Exercises</h3><button class="ghost" data-a="manageEx">Manage (${db.exercises.length})</button></div></div>
     <div class="card"><h3>Backup</h3>
       <p class="muted small" style="margin:6px 0 10px">Your data is stored only on this phone. If you delete the app or switch phones, it’s gone unless you have a backup file. Save one to the Files app or iCloud Drive now and then.<br>
@@ -415,7 +422,7 @@ function finishWorkout() {
 }
 async function exportData() {
   const name = `liftlog-backup-${dkey()}.json`;
-  const blob = new Blob([JSON.stringify(db)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ ...db, settings: { ...db.settings, gkey: '', gmodel: '' } })], { type: 'application/json' }); // never put the API key in a backup file
   const file = new File([blob], name, { type: 'application/json' });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'Lift Log backup' });
@@ -518,6 +525,16 @@ const A = {
   coachClear: () => { ui.coachLog = []; render(); },
   topic: el => { const t = COACH_TOPICS.find(x => x.id === el.dataset.id); ui.tab = 'coach'; closeSheet(); ui.coachLog = [{ q: t.t, html: topicCard(t) }, ...(ui.coachLog || [])].slice(0, 20); render(); window.scrollTo(0, 0); },
   guide: el => openSheet({ type: 'guide', name: el.dataset.name }),
+  addToWorkout: el => {
+    if (!db.active) return toast('Start a workout first');
+    const id = el.dataset.id, n = +el.dataset.n || 3;
+    if (db.active.exercises.some(e => e.exId === id)) return toast('Already in your workout');
+    db.active.exercises.push({ exId: id, sets: Array.from({ length: n }, () => ({ w: '', r: '', done: false })) });
+    save(); el.disabled = true; el.textContent = '✓ Added'; toast(`Added ${exName(id)} to ${db.active.name}`);
+  },
+  saveKey: () => { const k = $('#gkeyIn').value.trim(); if (k.length < 20) return toast('That doesn’t look like a full key'); db.settings.gkey = k; db.settings.gmodel = ''; save(); render(); testGeminiKey(); },
+  testKey: () => { toast('Testing…'); testGeminiKey(); },
+  removeKey: () => { if (confirm('Remove your Gemini key from this phone?')) { db.settings.gkey = ''; db.settings.gmodel = ''; save(); render(); } },
   editMuscles: el => openSheet({ type: 'muscles', id: el.dataset.id, back: ui.sheet }),
   muCycle: el => { cycleMuscle(ui.sheet.id, el.dataset.m); renderSheet(); render(); },
   muReset: () => { delete db.exercises.find(x => x.id === ui.sheet.id).mu; save(); renderSheet(); render(); },
@@ -570,7 +587,7 @@ document.addEventListener('change', e => {
         const d = JSON.parse(r.result);
         if (!d || !Array.isArray(d.workouts) || !Array.isArray(d.exercises)) throw new Error('Not a Lift Log backup');
         if (!confirm(`Replace everything on this phone with this backup (${d.workouts.length} workouts, ${(d.food || []).length} food entries)?`)) return;
-        db = migrate(d); save(); render(); toast('Backup restored');
+        const keep = { gkey: db.settings.gkey, gmodel: db.settings.gmodel }; db = migrate(d); Object.assign(db.settings, keep); save(); render(); toast('Backup restored');
       } catch (err) { toast('Import failed: ' + err.message); }
       el.value = '';
     };

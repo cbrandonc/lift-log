@@ -7,6 +7,7 @@ A private workout tracker for iPhone that you add to your Home Screen. All data 
 - **Progress**: body weight log and chart; charts per exercise for estimated 1RM, top weight and volume
 - **Food**: daily calories and macros against goals, quick add for recent foods, 7-day average
 - **Coach**: built-in, offline answers on training, nutrition and recovery; personal answers from your own logs (what to do today, PRs, progress, protein and calorie targets); exercise guides with form cues, mistakes, alternatives and links to form videos
+- **Smart answers (optional, free)**: paste a free Google Gemini API key (aistudio.google.com/apikey) in Settings and the Coach answers anything with Gemini + Google Search, personalized with your training data. The key stays on the phone and is never put in backup files. Without a key or offline, the built-in Coach answers.
 - **Muscle map**: front/back body diagram on every exercise guide; a live “Muscles this workout” map as you add exercises; a recovery map on the Train tab showing what needs rest and what to prioritize
 - **Settings**: lb/kg, rest time, nutrition goals, manage exercises, **export/import a backup file**
 

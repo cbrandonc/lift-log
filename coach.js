@@ -172,16 +172,17 @@ function coachAnswer(q) {
   else if (has(q, / (protein) /) && !alt) out.push(proteinCard());
   else if (has(q, / (calorie|calories|maintenance|tdee|kcal|how much should i eat|how much to eat) /) || (has(q, / (cut|cutting|bulk|bulking|lose weight|gain weight) /) && has(q, / (how much|how many|eat) /))) out.push(caloriesCard());
   else if (has(q, / (how many workouts|this week|this month|streak|consistent|consistency|my stats|how often have i) /)) out.push(statsCard());
-  else if (!ex && has(q, / (exercises|exercise|workout|workouts|moves|movements|train|training|build|grow|bigger|stronger|hit|target) /) && muscleCard(q)) out.push(muscleCard(q));
+  else if (!ex && has(q, / (exercises|exercise|workout|workouts|moves|movements|train|training|build|grow|bigger|stronger|hit|target|finish|finisher|add) /) && finishCard(q)) out.push(finishCard(q));
 
   if (!out.length && ex) out.push(guideHtml(ex, alt ? 'alts' : null));
   if (out.length && ex && alt && has(q, / (hurts|hurt|pain|painful|injury|injured) /)) out.push(topicCard(byId('pain')));
-  if (!out.length && !ex && !topics.length && muscleCard(q)) out.push(muscleCard(q));
+  if (!out.length && !ex && !topics.length && finishCard(q)) out.push(finishCard(q));
 
   if (!out.length && topics.length) { out.push(topicCard(topics[0].t)); return out.join('') + related([topics[0].t.id]); }
   if (!out.length) return card('I don’t have a specific answer for that', `<p>Try rephrasing with key words, like “protein”, “plateau”, “squat form” or “alternatives to bench”. You can also browse the topics and exercise guides below.</p>
     <div class="chips">${COACH_SUGGESTIONS.slice(0, 6).map(s => `<button data-a="coachAsk" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>`);
   if (ex && form && out[0].indexOf('form videos') < 0) out.push(guideHtml(ex));
+  if (out[0].includes('Finish with ')) return out.join(''); // exercise picks: no unrelated topic links
   return out.join('') + related();
 }
 
@@ -190,6 +191,7 @@ function coachView() {
   const log = ui.coachLog || (ui.coachLog = []);
   const cats = [...new Set(COACH_TOPICS.map(t => t.c))];
   return `<h1>Coach</h1>
+    ${aiOn() ? '<p class="small muted" style="margin:-6px 0 10px">✨ Smart answers on (Gemini + Google Search)</p>' : '<p class="small muted" style="margin:-6px 0 10px">Built-in answers · <a href="#" data-a="tab" data-t="more">turn on Smart answers</a> for anything else</p>'}
     <form id="coachForm" class="row" autocomplete="off"><input id="coachQ" enterkeyhint="send" placeholder="Ask anything about training or food…"><button class="primary" type="submit">Ask</button></form>
     ${!log.length ? `<div class="chips" style="margin:12px 0">${COACH_SUGGESTIONS.map(s => `<button data-a="coachAsk" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : `<div class="row between" style="margin-top:6px"><span class="muted small">Newest answer first</span><button class="ghost" data-a="coachClear">Clear</button></div>`}
     ${log.map(x => `<div class="card"><div class="qline">${esc(x.q)}</div>${x.html}</div>`).join('')}
@@ -198,9 +200,4 @@ function coachView() {
     <h2>Topics</h2>
     ${cats.map(c => `<div class="card"><h3 style="margin-bottom:8px">${c}</h3><div class="chips">${COACH_TOPICS.filter(t => t.c === c).map(t => `<button data-a="topic" data-id="${t.id}">${esc(t.t)}</button>`).join('')}</div></div>`).join('')}
     <p class="muted small" style="text-align:center">General fitness information, not medical advice.</p>`;
-}
-function coachAsk(q) {
-  q = String(q || '').trim(); if (!q) return;
-  ui.coachLog = [{ q, html: coachAnswer(q) }, ...(ui.coachLog || [])].slice(0, 20);
-  render(); window.scrollTo(0, 0);
 }
