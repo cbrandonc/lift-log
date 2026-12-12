@@ -1,0 +1,10 @@
+# Personal data: never commit these (this repo is public)
+config.yaml
+.env
+resume.pdf
+resume.txt
+resume.md
+data/
+out/
+__pycache__/
+.venv/

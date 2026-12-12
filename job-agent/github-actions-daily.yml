@@ -1,0 +1,56 @@
+# Copy to .github/workflows/job-agent.yml in a PRIVATE repo that contains this job-agent folder.
+# Secrets to add (Settings → Secrets and variables → Actions):
+#   ANTHROPIC_API_KEY, ADZUNA_APP_ID, ADZUNA_APP_KEY, USAJOBS_API_KEY (optional),
+#   GMAIL_ADDRESS, GMAIL_APP_PASSWORD,
+#   CONFIG_YAML        (the whole contents of your config.yaml)
+#   RESUME_PDF_BASE64  (output of: base64 -w0 resume.pdf)
+name: Daily job agent
+on:
+  schedule:
+    - cron: "17 13 * * 1-5"   # weekdays ~8-9am US Eastern (UTC time)
+  workflow_dispatch:
+    inputs:
+      mark_applied:
+        description: "Optional: 'ID contact@email' to log a job you applied to by hand"
+        required: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: job-agent } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: Restore tracker database
+        uses: actions/cache@v4
+        with:
+          path: job-agent/data
+          key: jobs-db-${{ github.run_id }}
+          restore-keys: jobs-db-
+      - name: Write config and resume
+        env:
+          CONFIG_YAML: ${{ secrets.CONFIG_YAML }}
+          RESUME_PDF_BASE64: ${{ secrets.RESUME_PDF_BASE64 }}
+        run: |
+          printf '%s' "$CONFIG_YAML" > config.yaml
+          printf '%s' "$RESUME_PDF_BASE64" | base64 -d > resume.pdf
+      - name: Log a manual application
+        if: ${{ github.event.inputs.mark_applied != '' }}
+        env: { INPUT: "${{ github.event.inputs.mark_applied }}" }
+        run: |
+          set -- $INPUT
+          python -m jobagent mark-applied "$1" ${2:+--contact "$2"}
+      - name: Run agent
+        if: ${{ github.event.inputs.mark_applied == '' }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          USAJOBS_API_KEY: ${{ secrets.USAJOBS_API_KEY }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        run: python -m jobagent run
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: cover-letters, path: job-agent/out, retention-days: 30 }

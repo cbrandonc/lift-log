@@ -1,0 +1,45 @@
+# Copy to config.yaml (gitignored) and fill in.
+candidate:
+  name: "Your Name"
+  email: "you@example.com"          # replies go here
+  phone: "(555) 555-5555"
+  linkedin: ""                       # optional
+  school: "Your University"
+  degree: "B.S. Financial Management, Minor in Accounting"
+  graduation: "May 2027"
+  resume_pdf: "resume.pdf"           # attached to email applications
+  resume_text: ""                    # optional: resume.txt; otherwise text is pulled from the PDF
+  work_authorization: "Authorized to work in the U.S."
+
+search:
+  location: "Charlotte, NC"          # your city
+  radius_miles: 40                   # "surrounding areas"
+  extra_locations: []                # e.g. ["Raleigh, NC"] for nearby metros
+  include_remote: true
+  queries:                           # one search per query per location
+    - "financial analyst"
+    - "staff accountant"
+    - "entry level finance"
+    - "analyst development program"
+    - "credit analyst"
+    - "FP&A analyst"
+    - "treasury analyst"
+    - "audit associate"
+    - "new grad 2027 finance"
+  exclude_title_words: ["senior", "sr.", "sr ", "manager", "director", "vp", "principal", "lead", "cpa required"]
+  max_age_days: 14
+  # Companies you'd love to work for that post on Greenhouse / Lever
+  # (the slug in boards.greenhouse.io/<slug> or jobs.lever.co/<slug>):
+  greenhouse_boards: []
+  lever_boards: []
+
+agent:
+  # dry_run: nothing is sent, everything is written to out/  (start here)
+  # draft:   emails are saved to your Gmail Drafts for you to review and send
+  # send:    emails are sent automatically
+  mode: "dry_run"
+  min_fit_score: 65                  # 0-100; below this a job is skipped
+  max_applications_per_day: 10
+  follow_up_after_days: 7            # one polite follow-up, only to a real contact
+  model: "claude-opus-5-5"
+  daily_digest: true                 # email yourself a summary each run
